@@ -34,3 +34,7 @@ Pour n'installer que certaines parties :
 ```
 
 `plymouth` reconstruit l'image de démarrage du noyau en cours et des plus récents. Les noyaux plus anciens restent intacts, en secours.
+
+## Licence
+
+[0BSD](LICENSE) : utilisation, modification et redistribution libres, sans condition. Elle ne couvre que l'installateur : chaque dépôt installé garde la sienne.
