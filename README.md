@@ -1,0 +1,35 @@
+# g-os-installer
+
+Installe [G-OS](https://github.com/cgreg21/g-os-v2) et son habillage sur **Fedora avec GNOME 51**, à partir des dépôts GitHub.
+
+```sh
+git clone https://github.com/cgreg21/g-os-installer.git
+cd g-os-installer
+./install.sh
+```
+
+À lancer sans `sudo`, depuis le terminal de GNOME : le mot de passe est demandé quand il le faut.
+
+| Partie | Contenu | Dépôt |
+|---|---|---|
+| `g-os` | Extension GNOME Shell et ses widgets | [gef](https://github.com/cgreg21/gef), [g-os-v2](https://github.com/cgreg21/g-os-v2) |
+| `theme` | Rouge Encre, pour GTK et GNOME Shell | `rouge-encre` (privé) |
+| `icones` | Icônes Ryu-Ink et curseurs Ryu-Katana | [ryu-ink](https://github.com/cgreg21/ryu-ink) |
+| `keymap` | Clavier AZERTY Hybrid QWERTY | [AZERTY-Hybrid-QWERTY](https://github.com/cgreg21/AZERTY-Hybrid-QWERTY) |
+| `gdm` | Écran de connexion | `rouge-encre` (privé) |
+| `plymouth` | Écran de démarrage | [ryu-ink](https://github.com/cgreg21/ryu-ink) |
+
+Le dépôt `rouge-encre` est privé : `theme` et `gdm` demandent un compte qui y a accès (`gh auth login`). Sans cet accès, choisir les autres parties :
+
+```sh
+./install.sh g-os icones keymap plymouth
+```
+
+## Retirer
+
+```sh
+./install.sh --uninstall            # tout
+./install.sh --uninstall plymouth   # une seule partie
+```
+
+`plymouth` reconstruit l'image de démarrage du noyau en cours et des plus récents. Les noyaux plus anciens restent intacts, en secours.
