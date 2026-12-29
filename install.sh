@@ -10,6 +10,7 @@
 #           theme     Rouge Encre, GTK et GNOME Shell    (dépôt rouge-encre)
 #           icones    Ryu-Ink et curseurs Ryu-Katana     (dépôt ryu-ink)
 #           keymap    clavier AZERTY Hybrid QWERTY       (dépôt AZERTY-Hybrid-QWERTY)
+#           nautilus  fonctions en plus dans Fichiers    (dépôt nautilus-plus)
 #           gdm       écran de connexion                 (dépôt rouge-encre)
 #           plymouth  écran de démarrage                 (dépôt ryu-ink)
 #
@@ -28,7 +29,7 @@ GNOME=51
 UUID=g-os-2@greg.local
 USER_THEME=user-theme@gnome-shell-extensions.gcampax.github.com
 ARCHIVE=Ryu-Ink.tar.zst
-TOUTES=(g-os theme icones keymap gdm plymouth)
+TOUTES=(g-os theme icones keymap nautilus gdm plymouth)
 
 titre() { printf '\n\033[1;31m▌\033[0m \033[1m%s\033[0m\n' "$*"; }
 info()  { printf '  %s\n' "$*"; }
@@ -43,8 +44,8 @@ for arg in "$@"; do
   case "$arg" in
     --uninstall) MODE=uninstall ;;
     --yes|-y) OUI=1 ;;
-    -h|--help) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
-    g-os|theme|icones|keymap|gdm|plymouth) PARTIES+=("$arg") ;;
+    -h|--help) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    g-os|theme|icones|keymap|nautilus|gdm|plymouth) PARTIES+=("$arg") ;;
     *) stop "option inconnue : $arg (voir --help)" ;;
   esac
 done
@@ -85,6 +86,7 @@ installer_paquets() {
   command -v curl >/dev/null || paquets+=(curl)
   if veut icones; then paquets+=(zstd gtk-update-icon-cache); fi
   if veut theme gdm keymap; then paquets+=(python3 glib2); fi
+  if veut nautilus; then paquets+=(nautilus-python ImageMagick ImageMagick-heic python3-pillow); fi
   if veut plymouth; then paquets+=(plymouth-scripts plymouth-plugin-two-step dracut); fi
   if veut g-os; then
     paquets+=(zip glib2)
@@ -129,6 +131,7 @@ telecharger() {
   if veut theme gdm; then depots+=(rouge-encre); fi
   if veut icones plymouth; then depots+=(ryu-ink); fi
   if veut keymap; then depots+=(AZERTY-Hybrid-QWERTY); fi
+  if veut nautilus; then depots+=(nautilus-plus); fi
   titre "Dépôts GitHub"
   mkdir -p "$SRC"
   for nom in "${depots[@]}"; do depot "$nom" & pids+=($!); done
@@ -381,6 +384,41 @@ installer_keymap() {
   info "disposition ajoutée ; Super+Espace pour en changer, après réouverture de la session"
 }
 
+# Retire les liens qui mènent à notre copie de nautilus-plus ; « morts » : seulement
+# ceux dont le fichier n'existe plus.
+delier_nautilus() {
+  local lien
+  for lien in "$DATA"/nautilus-python/extensions/*.py; do
+    [[ -L $lien && $(readlink "$lien") == "$DATA/nautilus-plus/"* ]] || continue
+    if [[ ${1:-} != morts || ! -e $lien ]]; then rm -f -- "$lien"; fi
+  done
+}
+
+installer_nautilus() {
+  titre "Fichiers (nautilus-plus)"
+  local copie="$DATA/nautilus-plus" extensions="$DATA/nautilus-python/extensions"
+  local fichier nom lien temp a_lier=() gardes=0
+  mkdir -p "$extensions"
+  for fichier in "$SRC/nautilus-plus"/*.py; do
+    nom=$(basename "$fichier")
+    lien="$extensions/$nom"
+    # Un fichier ou un lien valide vers un autre dossier (copie de développement) est gardé.
+    if [[ -e $lien && $(readlink "$lien") != "$copie/"* ]]; then gardes=$((gardes + 1)); else a_lier+=("$nom"); fi
+  done
+  if (( gardes )); then info "$gardes extensions déjà en place, venues d'un autre dossier : gardées"; fi
+  if (( ${#a_lier[@]} == 0 )); then return 0; fi
+
+  # Des liens et non des copies : les extensions cherchent « tools » et « icons » à côté d'elles.
+  temp=$(mktemp -d "$DATA/.nautilus-plus.XXXXXX")
+  chmod 755 "$temp"
+  git -C "$SRC/nautilus-plus" archive HEAD | tar -xf - -C "$temp"
+  rm -rf -- "$copie"
+  mv -- "$temp" "$copie"
+  for nom in "${a_lier[@]}"; do ln -sfn "$copie/$nom" "$extensions/$nom"; done
+  delier_nautilus morts
+  info "${#a_lier[@]} extensions installées ; « nautilus -q » ferme Fichiers et les charge à la réouverture"
+}
+
 installer_gdm() {
   titre "Écran de connexion (GDM)"
   sudo bash "$SRC/rouge-encre/install-gdm.sh"
@@ -423,6 +461,13 @@ desinstaller_keymap() {
   rm -f -- "$XKB/symbols/azerty_hybrid"
 }
 
+desinstaller_nautilus() {
+  titre "Retrait de nautilus-plus"
+  delier_nautilus
+  rm -rf -- "$DATA/nautilus-plus"
+  info "les réglages restent dans ~/.config/nautilus-plus"
+}
+
 desinstaller_gdm() {
   titre "Retrait du thème de connexion"
   sudo bash "$SRC/rouge-encre/install-gdm.sh" --uninstall
@@ -457,6 +502,7 @@ if [[ $MODE == install ]]; then
   if veut theme; then installer_theme; fi
   if veut icones; then installer_icones; fi
   if veut keymap; then installer_keymap; fi
+  if veut nautilus; then installer_nautilus; fi
   if veut gdm; then installer_gdm; fi
   if veut plymouth; then installer_plymouth; fi
   titre "Terminé : ${PARTIES[*]}"
@@ -473,6 +519,7 @@ else
   if veut theme; then desinstaller_theme; fi
   if veut icones; then desinstaller_icones; fi
   if veut keymap; then desinstaller_keymap; fi
+  if veut nautilus; then desinstaller_nautilus; fi
   if veut gdm; then desinstaller_gdm; fi
   if veut plymouth; then desinstaller_plymouth; fi
   titre "Retiré : ${PARTIES[*]}"

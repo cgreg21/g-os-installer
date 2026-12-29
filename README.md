@@ -16,13 +16,14 @@ cd g-os-installer
 | `theme` | Rouge Encre, pour GTK et GNOME Shell | `rouge-encre` (privé) |
 | `icones` | Icônes Ryu-Ink et curseurs Ryu-Katana | [ryu-ink](https://github.com/cgreg21/ryu-ink) |
 | `keymap` | Clavier AZERTY Hybrid QWERTY | [AZERTY-Hybrid-QWERTY](https://github.com/cgreg21/AZERTY-Hybrid-QWERTY) |
+| `nautilus` | Fonctions en plus dans Fichiers | [nautilus-plus](https://github.com/cgreg21/nautilus-plus) |
 | `gdm` | Écran de connexion | `rouge-encre` (privé) |
 | `plymouth` | Écran de démarrage | [ryu-ink](https://github.com/cgreg21/ryu-ink) |
 
 Le dépôt `rouge-encre` est privé : `theme` et `gdm` demandent un compte qui y a accès (`gh auth login`). Sans cet accès, choisir les autres parties :
 
 ```sh
-./install.sh g-os icones keymap plymouth
+./install.sh g-os icones keymap nautilus plymouth
 ```
 
 ## Retirer
