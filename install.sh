@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# install.sh : installe G-OS et son habillage depuis GitHub (Fedora, GNOME 51).
+# install.sh : installe G-OS et son habillage depuis GitHub (Fedora ou CachyOS, GNOME 51).
 #
 #   ./install.sh                     tout installer
 #   ./install.sh g-os icones         seulement ces parties
@@ -73,15 +73,57 @@ confirmer() {
 controler() {
   (( EUID != 0 )) || stop "lancer ce script sans sudo, depuis ta session"
   [[ ! -e /.flatpak-info ]] || stop "ce terminal est dans un Flatpak (VS Code) : utiliser le terminal de GNOME"
-  if ! command -v dnf >/dev/null || ! command -v gnome-shell >/dev/null; then stop "il faut Fedora avec GNOME"; fi
+  if command -v dnf >/dev/null; then SYSTEME=fedora
+  elif command -v pacman >/dev/null; then SYSTEME=arch
+  else stop "il faut Fedora ou CachyOS"; fi
+  command -v gnome-shell >/dev/null || stop "il faut GNOME"
+  if veut gdm && ! command -v gdm >/dev/null; then stop "GDM n'est pas installé : choisir les autres parties (voir --help)"; fi
   local version
   version=$(gnome-shell --version | grep -oE '[0-9]+' | head -n 1)
   # Le CSS de GDM remplace celui de GNOME : une autre version pourrait casser la connexion.
   [[ $version == "$GNOME" ]] || stop "prévu pour GNOME $GNOME, version trouvée : $version"
 }
 
+paquet_present() {
+  if [[ $SYSTEME == fedora ]]; then rpm -q --whatprovides "$1"; else pacman -T "$1"; fi >/dev/null 2>&1
+}
+
 installer_paquets() {
   local paquets=() manquants=() paquet
+  if [[ $SYSTEME == fedora ]]; then paquets_fedora; else paquets_arch; fi
+  for paquet in "${paquets[@]}"; do
+    paquet_present "$paquet" || manquants+=("$paquet")
+  done
+  if (( ${#manquants[@]} == 0 )); then return 0; fi
+  titre "Paquets : ${manquants[*]}"
+  if [[ $SYSTEME == fedora ]]; then
+    sudo dnf install -y "${manquants[@]}"
+  else
+    sudo pacman -S --needed --noconfirm "${manquants[@]}" ||
+      stop "paquets non installés : mettre le système à jour (sudo pacman -Syu), puis relancer"
+  fi
+}
+
+node_trop_ancien() {
+  ! command -v npm >/dev/null || (( $(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0) < 22 ))
+}
+
+# Les deux fonctions suivantes complètent le tableau « paquets » d'installer_paquets.
+paquets_arch() {
+  paquets+=(git curl)
+  if veut icones; then paquets+=(zstd gtk-update-icon-cache); fi
+  # gresource, qui lit le thème de GNOME Shell, est dans glib2-devel.
+  if veut theme gdm; then paquets+=(python glib2-devel); fi
+  if veut keymap; then paquets+=(python); fi
+  if veut nautilus; then paquets+=(nautilus-python imagemagick libheif python-pillow); fi
+  if veut plymouth; then paquets+=(plymouth); fi
+  if veut g-os; then
+    paquets+=(python zip vte4)
+    if node_trop_ancien; then paquets+=(nodejs npm); fi
+  fi
+}
+
+paquets_fedora() {
   command -v git >/dev/null || paquets+=(git-core)
   command -v curl >/dev/null || paquets+=(curl)
   if veut icones; then paquets+=(zstd gtk-update-icon-cache); fi
@@ -89,17 +131,8 @@ installer_paquets() {
   if veut nautilus; then paquets+=(nautilus-python ImageMagick ImageMagick-heic python3-pillow); fi
   if veut plymouth; then paquets+=(plymouth-scripts plymouth-plugin-two-step dracut); fi
   if veut g-os; then
-    paquets+=(zip glib2)
-    if ! command -v npm >/dev/null || (( $(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0) < 22 )); then
-      paquets+=(nodejs npm)
-    fi
-  fi
-  for paquet in "${paquets[@]}"; do
-    rpm -q --whatprovides "$paquet" >/dev/null 2>&1 || manquants+=("$paquet")
-  done
-  if (( ${#manquants[@]} )); then
-    titre "Paquets Fedora : ${manquants[*]}"
-    sudo dnf install -y "${manquants[@]}"
+    paquets+=(zip glib2 vte291-gtk4)
+    if node_trop_ancien; then paquets+=(nodejs npm); fi
   fi
 }
 
@@ -476,6 +509,15 @@ desinstaller_gdm() {
 desinstaller_plymouth() {
   titre "Retrait du thème de démarrage"
   local image noyau actuel
+  if [[ $SYSTEME == arch ]]; then
+    if [[ -d /usr/share/plymouth/themes/cachyos-bootanimation ]]; then
+      sudo plymouth-set-default-theme cachyos-bootanimation
+    else
+      sudo plymouth-set-default-theme bgrt
+    fi
+    if command -v limine-mkinitcpio >/dev/null; then sudo limine-mkinitcpio; else sudo mkinitcpio -P; fi
+    return 0
+  fi
   actuel=$(uname -r)
   sudo plymouth-set-default-theme bgrt
   # Le noyau en cours et les plus récents ; les anciens restent intacts, en secours.

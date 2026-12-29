@@ -1,6 +1,6 @@
 # g-os-installer
 
-Installe [G-OS](https://github.com/cgreg21/g-os-v2) et son habillage sur **Fedora avec GNOME 51**, à partir des dépôts GitHub.
+Installe [G-OS](https://github.com/cgreg21/g-os-v2) et son habillage sur **Fedora** ou **CachyOS**, avec GNOME 51, à partir des dépôts GitHub.
 
 ```sh
 git clone https://github.com/cgreg21/g-os-installer.git
@@ -33,7 +33,12 @@ Pour n'installer que certaines parties :
 ./install.sh --uninstall plymouth   # une seule partie
 ```
 
-`plymouth` reconstruit l'image de démarrage du noyau en cours et des plus récents. Les noyaux plus anciens restent intacts, en secours.
+## Écran de démarrage
+
+- **Fedora** : l'image de démarrage est refaite avec `dracut`, pour le noyau en cours et les plus récents. Les plus anciens restent intacts, en secours.
+- **CachyOS** : elle est refaite avec `limine-mkinitcpio` si le démarrage passe par Limine, sinon avec `mkinitcpio -P`. Le module `plymouth` est ajouté à `HOOKS` s'il manque. Une image d'essai est vérifiée avant de toucher à celles du démarrage.
+
+Sur CachyOS, si l'installation des paquets échoue, mettre d'abord le système à jour avec `sudo pacman -Syu`.
 
 ## Licence
 
